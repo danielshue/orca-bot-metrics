@@ -44,7 +44,8 @@ export type { Run }
 // BOT_METRICS_HOME points the collector at another home folder (tests use a made-up one).
 const HOME = process.env.BOT_METRICS_HOME || os.homedir()
 const CACHE_VERSION = 9
-export const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
+// BOT_METRICS_STATE gives a second reader of the same transcripts (web/server.mjs) its own cache and summary.json.
+export const STATE_DIR = process.env.BOT_METRICS_STATE || path.join(HOME, '.orca', 'state', 'bot-metrics')
 // The version is in the file name, so two copies of the plugin on different versions keep their own cache.
 const CACHE_FILE = path.join(STATE_DIR, `cache-v${CACHE_VERSION}.json`)
 const BOT_NAMES: Record<string, string> = { monicai: 'Monica', 'big-head': 'Big Head' }
