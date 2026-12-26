@@ -1,10 +1,10 @@
 # Bot Metrics in a web browser
 
-The plugin's panel as a small web page outside Orca, with the same numbers: the same `panel/index.html`,
+The plugin's panel as a small web page outside Orca, with the same numbers (Claude Code, Codex, omp and Cursor CLI runs): the same `panel/index.html`,
 answered by the same worker code (`src/`). It runs on the machine that has the transcripts. Needs Node 22.18
 or newer; nothing to install or build.
 
-It is off until you start it, and it does not start again after a reboot.
+It is off until you start it. It starts again after a reboot only if you install it as a service (below).
 
 ## Start and stop
 
@@ -36,9 +36,59 @@ A user service can stop when you log out unless lingering is on (`loginctl enabl
 |---|---|---|
 | `--host` | `127.0.0.1` | The one address to listen on. Only private addresses are accepted, never `0.0.0.0`. |
 | `--allow` | none | An address or CIDR range that may connect; repeat it for more. Required unless `--host` is loopback. |
+| `--name` | none | A DNS name the page may be opened by, besides the address; repeat it for more. |
 | `--port` | `4319` | |
 | `--state` | `~/.local/state/bot-metrics-web` | This server's own cache. |
 | `--storage` | the marketplace plugin's `storage.json` under `~/.config/orca/plugins-data` | Where the weekly budget and notes are read from. |
+
+## Install as a permanent service
+
+For Linux with systemd; no root needed. It runs from a clone of its own, so removing a working copy does not
+break it. Set these first:
+
+```sh
+ADDR=<server-private-ip>      # the address to listen on
+DEVICE=<device-private-ip>    # who may connect
+NAMES="--name <short-name> --name <full-dns-name>"   # or NAMES= to use the address only
+APP="$HOME/.local/share/bot-metrics-web"
+ZONE=UTC                      # the time zone Orca counts days in; see Days and time zone
+```
+
+Then install:
+
+```sh
+git clone <this-repository-url> "$APP"
+loginctl enable-linger        # keeps it running when you are logged out, and starts it at boot
+mkdir -p ~/.config/systemd/user
+printf '%s\n' '[Unit]' 'Description=Bot Metrics web view (read-only)' 'StartLimitIntervalSec=0' '' \
+  '[Service]' "Environment=TZ=$ZONE" "WorkingDirectory=$APP" "ExecStart=$(command -v node) web/server.mjs --host $ADDR --allow $DEVICE $NAMES" \
+  'Restart=on-failure' 'RestartSec=5' '' '[Install]' 'WantedBy=default.target' \
+  > ~/.config/systemd/user/bot-metrics-web.service
+systemctl --user daemon-reload
+systemctl --user enable --now bot-metrics-web
+```
+
+The restarts also cover a boot where the network address is not up yet. The names must resolve to the server in
+your own DNS; then open `http://<name>:4319/`. A service started with `systemd-run` under the same name has to be
+stopped first.
+
+| Task | Command |
+|---|---|
+| Update | `git -C ~/.local/share/bot-metrics-web pull && systemctl --user restart bot-metrics-web` |
+| Stop until the next boot | `systemctl --user stop bot-metrics-web` |
+| Turn off for good | `systemctl --user disable --now bot-metrics-web` |
+| Log | `journalctl --user -u bot-metrics-web` |
+
+**Add a device:** in `~/.config/systemd/user/bot-metrics-web.service`, add `--allow <device-private-ip>` to the
+`ExecStart` line, then run `systemctl --user daemon-reload && systemctl --user restart bot-metrics-web`. To remove
+one, delete its `--allow`.
+
+## Days and time zone
+
+Daily figures are counted in the time zone of the process that reads the transcripts. Orca's plugin process may
+count in UTC while the server's clock is local, which moves evening runs to another day and changes the totals.
+Set `TZ` to match (`TZ=UTC node web/server.mjs`, or `Environment=TZ=UTC` in the service). Days are cached, so
+after changing it delete the `cache-v*.json` files in the `--state` folder and restart.
 
 ## Who can see it
 

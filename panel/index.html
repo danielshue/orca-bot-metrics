@@ -427,7 +427,7 @@
       'hint.milestones': 'milestones', 'hint.artifacts': 'artifacts', 'hint.runs': 'runs', 'hint.prs': 'PRs', 'hint.refresh': 'refresh',
       'body.retry': 'Try again', 'body.loading': "Reading the bots' transcripts… the first scan takes a few seconds.",
       'body.noRuns': 'No runs', 'body.noRuns.title': 'No bot runs found',
-      'body.noRuns.body': 'Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> and Codex and omp sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>. Run a bot, then refresh.',
+      'body.noRuns.body': 'Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> Codex and omp sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>, and Cursor CLI sessions started in a bot folder (<code>~/.cursor/acp-sessions</code>, and <code>~/.grok/agent-host/sessions</code> when cursor-agent runs on the Grok agent host). Run a bot, then refresh.',
       'err.notInOrca': 'Not running inside Orca.', 'err.couldNotRead': 'Could not read the numbers.',
       'err.runGone': 'That run is no longer in the scanned span.',
       'cat.Startup context': 'Startup context', 'cat.Shell output': 'Shell output', 'cat.Harness lists': 'Harness lists',
@@ -463,6 +463,7 @@
       'milestone.none': '(no milestone)',
       'usage.lede.today': 'Today the bots used <b>{tokens}</b> tokens. <b>{reread}</b> of it was re-reading context they already had; new output was <b>{out}</b>.',
       'usage.lede.span': 'In {days} days the bots used <b>{tokens}</b> tokens. <b>{reread}</b> of it was re-reading context they already had; new output was <b>{out}</b>.',
+      'usage.cursor': "Cursor runs: <b>{recorded}</b> tokens recorded by the agent host ({recordedRuns} runs); <b>{estimated}</b> tokens <b>estimated</b> ({estimatedRuns} runs). Older Cursor CLI sessions store no token usage, so their tokens are estimated from the stored conversation and Cursor's own context size.",
       'usage.kpi.tokens': 'Tokens', 'usage.kpi.calls': 'Calls', 'usage.kpi.reread': 'Re-read', 'usage.kpi.startup': 'Start-up', 'usage.kpi.nowork': 'No work',
       'usage.calls.sub': 'in {runs} runs · {per}/run', 'usage.reread.sub': 'first read {n}',
       'usage.startup.sub': 'context per run, every call', 'usage.nowork.sub': '{n} runs ended NO_REPLY',
@@ -678,7 +679,7 @@
       'hint.milestones': '里程碑', 'hint.artifacts': '产物', 'hint.runs': '运行', 'hint.prs': 'PR', 'hint.refresh': '刷新',
       'body.retry': '重试', 'body.loading': '正在读取 Bot 的转录记录…首次扫描需要几秒钟。',
       'body.noRuns': '没有运行', 'body.noRuns.title': '未找到 Bot 运行',
-      'body.noRuns.body': 'Bot Metrics 会读取 <code>~/.claude/projects/*--orca-bots-*</code> 中的 Claude Code 转录记录，以及在 <code>~/.orca/bots/&lt;bot&gt;</code> 中启动的 Codex 和 omp 会话。运行一个 Bot，然后刷新。',
+      'body.noRuns.body': 'Bot Metrics 会读取 <code>~/.claude/projects/*--orca-bots-*</code> 中的 Claude Code 转录记录、在 <code>~/.orca/bots/&lt;bot&gt;</code> 中启动的 Codex 和 omp 会话，以及在 Bot 文件夹中启动的 Cursor CLI 会话（<code>~/.cursor/acp-sessions</code>；cursor-agent 运行在 Grok agent host 上时为 <code>~/.grok/agent-host/sessions</code>）。运行一个 Bot，然后刷新。',
       'err.notInOrca': '当前不在 Orca 中运行。', 'err.couldNotRead': '无法读取数据。',
       'err.runGone': '该运行已不在扫描范围内。',
       'cat.Startup context': '启动上下文', 'cat.Shell output': 'Shell 输出', 'cat.Harness lists': 'Harness 列表',
@@ -714,6 +715,7 @@
       'milestone.none': '（无里程碑）',
       'usage.lede.today': '今天 Bot 共使用了 <b>{tokens}</b> 个 Token。其中 <b>{reread}</b> 是在重复读取已有上下文；新输出占 <b>{out}</b>。',
       'usage.lede.span': '最近 {days} 天 Bot 共使用了 <b>{tokens}</b> 个 Token。其中 <b>{reread}</b> 是在重复读取已有上下文；新输出占 <b>{out}</b>。',
+      'usage.cursor': 'Cursor 运行：agent host 记录了 <b>{recorded}</b> 令牌（{recordedRuns} 次运行）；另有 <b>{estimated}</b> 令牌为<b>估算值</b>（{estimatedRuns} 次运行）。较早的 Cursor CLI 会话没有保存令牌用量，因此根据保存的对话和 Cursor 自身的上下文大小估算。',
       'usage.kpi.tokens': 'Token', 'usage.kpi.calls': '调用', 'usage.kpi.reread': '重复读取', 'usage.kpi.startup': '启动开销', 'usage.kpi.nowork': '无工作',
       'usage.calls.sub': '共 {runs} 次运行 · 每次运行 {per} 次', 'usage.reread.sub': '首次读取 {n}',
       'usage.startup.sub': '每次运行的上下文，每次调用都会读取', 'usage.nowork.sub': '{n} 次运行以 NO_REPLY 结束',
@@ -1376,6 +1378,8 @@
     const tot = d.totals, w = d.where
     const out = (w.cats.find((c) => c.cat === 'Output') || {}).total || 0
     let h = `<p class="lede">${t(S.days === 1 ? 'usage.lede.today' : 'usage.lede.span', { days: S.days, tokens: fmt(tot.total), reread: p1(100 * w.rereadShare), out: p1(pct(out, w.total)) })}</p>`
+    const ct = d.cursorTokens
+    if (ct && (ct.recordedRuns || ct.estimatedRuns)) h += `<p class="mu" style="margin:-4px 0 10px">${t('usage.cursor', { recorded: fmt(ct.recordedTokens), recordedRuns: int(ct.recordedRuns), estimated: fmt(ct.estimatedTokens), estimatedRuns: int(ct.estimatedRuns) })}</p>`
     h += `<div class="kpis">
       ${kpi('var(--org)', t('usage.kpi.tokens'), fmt(tot.total), delta(tot.total, d.prev.total))}
       ${kpi('var(--blu)', t('usage.kpi.calls'), int(w.calls), t('usage.calls.sub', { runs: int(tot.sessions), per: w.sessions ? Math.round(w.calls / w.sessions) : 0 }))}

@@ -5,7 +5,7 @@ import * as http from 'node:http'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { test } from 'node:test'
-import { allowList, createServer, page, privateRange, stateDir } from './server.mjs'
+import { allowList, createServer, hostName, page, privateRange, stateDir } from './server.mjs'
 
 test('only private addresses can be listened on or allowed', () => {
   for (const ok of ['127.0.0.1', '10.1.2.3', '172.31.0.1', '192.168.1.0/24', '100.64.0.7', 'fd00::1', '::1']) privateRange(ok)
@@ -25,8 +25,13 @@ test('the cache is never kept where the plugin keeps its data', () => {
   fs.rmSync(home, { recursive: true })
 })
 
+test('extra host names are plain DNS names', () => {
+  assert.equal(hostName('Metrics.Example.test'), 'metrics.example.test')
+  for (const bad of ['', 'a b', 'name:4319', 'http://name', '*.example.test', '-a']) assert.throws(() => hostName(bad), undefined, bad)
+})
+
 async function serve(allowed, handlers, run) {
-  const server = createServer({ handlers, allowed, html: () => page('<head></head>ok'), hosts: new Set(['127.0.0.1']) })
+  const server = createServer({ handlers, allowed, html: () => page('<head></head>ok'), hosts: new Set(['127.0.0.1', 'metrics.example.test']) })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const ask = (url, { method = 'GET', headers = {}, body } = {}) =>
     new Promise((resolve, reject) => {
@@ -53,6 +58,7 @@ test('serves the page and the reading requests, and refuses the rest', async () 
     assert.equal((await ask('/api/budget.set', post)).status, 403)
     assert.equal((await ask('/api/metrics.get', { ...post, headers: {} })).status, 403)
     assert.equal((await ask('/', { headers: { host: 'elsewhere.test' } })).status, 421)
+    assert.equal((await ask('/', { headers: { host: 'Metrics.Example.test:4319' } })).status, 200)
     assert.equal((await ask('/../package.json')).status, 404)
   })
   assert.equal(wrote, false)

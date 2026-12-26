@@ -72,6 +72,13 @@ const HEADERS = {
   'x-content-type-options': 'nosniff'
 }
 
+/** A name the page may be asked for by (`--name`): a DNS name only, no port or path. */
+export function hostName(name) {
+  const out = String(name).toLowerCase()
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/.test(out)) throw new Error(`Not a host name: ${name}`)
+  return out
+}
+
 /** The HTTP server. `hosts`: the names the page may be asked for by (guards against DNS rebinding). */
 export function createServer({ handlers, html, allowed, hosts }) {
   const send = (res, status, type, body) => res.writeHead(status, { ...HEADERS, 'content-type': type }).end(body)
@@ -163,6 +170,7 @@ async function main() {
       host: { type: 'string', default: '127.0.0.1' },
       port: { type: 'string', default: '4319' },
       allow: { type: 'string', multiple: true, default: [] },
+      name: { type: 'string', multiple: true, default: [] },
       state: { type: 'string' },
       storage: { type: 'string' }
     }
@@ -173,6 +181,7 @@ async function main() {
   const loopback = allowList([])(host)
   if (!loopback && !values.allow.length) throw new Error('Listening beyond this machine needs --allow <address or CIDR> for each device that may connect')
   const port = Number(values.port)
+  const names = values.name.map(hostName)
   const allowed = allowList(values.allow)
 
   process.env.BOT_METRICS_STATE = stateDir(values.state)
@@ -180,7 +189,7 @@ async function main() {
   const handlers = await loadWorker(storage)
   const panel = fileURLToPath(new URL('../panel/index.html', import.meta.url))
 
-  const server = createServer({ handlers, allowed, html: () => page(fs.readFileSync(panel, 'utf8')), hosts: new Set([host, 'localhost', '127.0.0.1']) })
+  const server = createServer({ handlers, allowed, html: () => page(fs.readFileSync(panel, 'utf8')), hosts: new Set([host, 'localhost', '127.0.0.1', ...names]) })
   server.listen(port, host, () => console.log(`Bot Metrics (read-only): http://${host.includes(':') ? `[${host}]` : host}:${port}/  Ctrl-C stops it.`))
   // The worker keeps timers of its own, so closing the server alone would not end the process.
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0))
