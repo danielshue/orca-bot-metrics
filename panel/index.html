@@ -471,7 +471,7 @@
       'timeline.title': 'Usage · timeline', 'timeline.hourly': 'hourly', 'timeline.buckets': '{h}h buckets',
       'limits.title': 'Limit hits', 'limits.legend': 'red: hit · green: reset · new runs = started within 15 min of the reset',
       'usage.allCats': 'All categories and what to change →', 'usage.topBots': 'Top bots', 'usage.topModels': 'Top models',
-      'usage.topRuns': 'Top runs', 'usage.clickReplay': 'click to replay', 'usage.biggestSavings': 'Biggest savings',
+      'usage.topRuns': 'Top runs', 'cloud.title': 'Cloud runs', 'cloud.lede': '{tokens} tokens reported, {unreported} runs report none. Not part of the totals above or the weekly budget.', 'cloud.col.agent': 'Agent', 'cloud.col.task': 'Task', 'cloud.col.elapsed': 'Elapsed', 'cloud.none': 'tokens not reported', 'usage.clickReplay': 'click to replay', 'usage.biggestSavings': 'Biggest savings',
       'usage.allIdeas': 'Every idea with what to do →',
       'budget.bar.tip': 'spent {spent} · forecast {forecast} · budget {budget}',
       'budget.spent': 'Spent <b>{spent}</b> of {total} with {gone} of the week gone. ',
@@ -723,7 +723,7 @@
       'timeline.title': '用量 · 时间线', 'timeline.hourly': '按小时', 'timeline.buckets': '每 {h} 小时',
       'limits.title': '限额命中', 'limits.legend': '红色：命中 · 绿色：重置 · 新运行 = 在重置后 15 分钟内启动',
       'usage.allCats': '查看所有类别及改进方法 →', 'usage.topBots': '头部 Bot', 'usage.topModels': '头部模型',
-      'usage.topRuns': '高耗运行', 'usage.clickReplay': '点击回放', 'usage.biggestSavings': '最大节省项',
+      'usage.topRuns': '高耗运行', 'cloud.title': '云端运行', 'cloud.lede': '已报告 {tokens} 个 Token，{unreported} 次运行未报告。不计入上面的总数和每周预算。', 'cloud.col.agent': '代理', 'cloud.col.task': '任务', 'cloud.col.elapsed': '耗时', 'cloud.none': '未报告 Token', 'usage.clickReplay': '点击回放', 'usage.biggestSavings': '最大节省项',
       'usage.allIdeas': '查看所有建议与做法 →',
       'budget.bar.tip': '已用 {spent} · 预测 {forecast} · 预算 {budget}',
       'budget.spent': '本周已用 <b>{spent}</b>，预算 {total}，本周已过去 {gone}。',
@@ -1393,8 +1393,14 @@
     h += panel(t('view.where'), 'var(--tea)', whereTable(w, 7) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="where">${t('usage.allCats')}</button></div>`)
     h += `<div class="two">${panel(t('usage.topBots'), 'var(--grn)', botsTable(d))}${panel(t('usage.topModels'), 'var(--pnk)', modelsTable(d))}</div><div class="gap"></div>`
     h += panel(t('usage.topRuns'), 'var(--red)', runsTable(d.top.slice(0, 8)), t('usage.clickReplay'))
+    if (d.cloud && d.cloud.runs.length) h += panel(t('cloud.title'), 'var(--blu)', cloudTable(d.cloud))
     if (w.insights.length) h += panel(t('usage.biggestSavings'), 'var(--yel)', savingsTable(w.insights.slice(0, 4)) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="optimize">${t('usage.allIdeas')}</button></div>`)
     return h
+  }
+  function cloudTable(c) {
+    const lede = `<p class="mu" style="margin:0;padding:8px 14px 0">${esc(t('cloud.lede', { tokens: fmt(c.tokens), unreported: int(c.unreported) }))}</p>`
+    return lede + `<div class="tbl" style="--cols:96px minmax(80px,1fr) minmax(90px,1fr) 70px minmax(110px,1fr);--ncols:84px 60px 80px 52px minmax(80px,1fr)"><div class="h"><span>${t('runs.col.started')}</span><span>${t('cloud.col.agent')}</span><span>${t('cloud.col.task')}</span><span class="num">${t('cloud.col.elapsed')}</span><span class="num">${t('runs.col.tokens')}</span></div>
+      ${c.runs.map((r) => `<div class="r"><span class="s">${esc(dt(r.start))}</span><span style="font-family:var(--sans)">${esc(r.provider)}</span><span>${r.pr ? `<span class="tag">PR #${r.pr}</span>` : ''}${r.issue ? `<span class="tag">issue #${r.issue}</span>` : ''}</span><span class="num">${esc(gap(Math.max(0, r.end - r.start)))}</span>${r.total === null ? `<span class="num mu">${esc(t('cloud.none'))}</span>` : `<span class="num y">${fmt(r.total)}</span>`}</div>`).join('')}</div>`
   }
   // ---------- weekly budget ----------
   const tok = (n) => (n >= 1e9 ? +(n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? +(n / 1e3).toFixed(0) + 'k' : String(n))

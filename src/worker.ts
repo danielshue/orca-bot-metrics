@@ -12,6 +12,7 @@ import { buildArtifacts, deleteArtifacts, fileOf, openable, previewOf, readArtif
 import { buildBoard, readBoard } from './board'
 import { budgetOf, budgetText, cleanBudget, overBudget, shortTokens, type BudgetView } from './budget'
 import { buildCanvas } from './canvas'
+import { readCloud } from './cloud'
 import { readChanges } from './changes'
 import { leaveFocus, openFactory } from './factory'
 import { langOf } from './locale'
@@ -171,7 +172,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const f = cleanFilter(filter)
     const now = Date.now()
     const notes = [...(await markers(orca)), ...changeNotes(f.project, now)].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
-    const out = build({ sessions, runs: runLogs(), days: span, now, markers: notes, scan: stats, scanning, filter: f, locale })
+    const out = build({ sessions, runs: runLogs(), cloud: readCloud(projectPaths()), days: span, now, markers: notes, scan: stats, scanning, filter: f, locale })
     out.budget = budgetOf(sessions, cleanBudget(await orca.storage.get(BUDGET)), now)
     return out
   })

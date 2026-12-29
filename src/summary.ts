@@ -2,6 +2,7 @@
 import { CATS, type Step } from './attrib'
 import { botName, dayOf, total, type Run, type Session, type Tok } from './collect'
 import type { BudgetView } from './budget'
+import type { CloudRun } from './cloud'
 import { limitGroups, WAKE_MS, type LimitGroup } from './limits'
 import { langOf, type Lang } from './locale'
 
@@ -118,6 +119,15 @@ export type Summary = {
   scanning: boolean
   /** Cursor runs in the span: tokens from the host's recorded usage, and tokens estimated from the stored text. */
   cursorTokens: { recordedRuns: number; recordedTokens: number; estimatedRuns: number; estimatedTokens: number }
+  /** Cloud runs in the span (src/cloud.ts). Not part of the totals above. */
+  cloud: CloudView
+}
+export type CloudView = {
+  /** Sum of the runs that reported tokens. */
+  tokens: number
+  unreported: number
+  /** Newest first. `total` is null when the provider reports no tokens. */
+  runs: { provider: string; session: string; project: string; issue: number; pr: number; start: number; end: number; total: number | null; calls: number | null }[]
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -662,6 +672,7 @@ export type BuildInput = {
   scan: Summary['scan']
   scanning: boolean
   filter?: Filter
+  cloud?: CloudRun[]
   /** Display language of the text the panel shows (default English). */
   locale?: string
 }
@@ -729,6 +740,34 @@ export function build(input: BuildInput): Summary {
     }
   }
 
+  // Cloud runs count towards the cost of their PR, and are listed apart: nothing else above includes them.
+  const cloud: CloudView = { tokens: 0, unreported: 0, runs: [] }
+  const only = input.filter ?? {}
+  for (const r of input.cloud ?? []) {
+    const rows = r.rows ?? []
+    if (r.pr && rows.length) {
+      const whole = rows.reduce((a, x) => a + total(x), 0)
+      const key = r.project + '#' + r.pr
+      let c = prCost.get(key)
+      if (!c) prCost.set(key, (c = { key, project: r.project, pr: r.pr, total: 0, sessions: 0, sentBack: 0, state: '', exact: true, cats: {} }))
+      c.total += whole
+      c.sessions += 1
+      let per = tokensByProjectPr.get(r.project)
+      if (!per) tokensByProjectPr.set(r.project, (per = new Map()))
+      per.set(r.pr, (per.get(r.pr) ?? 0) + whole)
+    }
+    // A cloud run has no bot or station, so filtering by one leaves it out.
+    if (only.bot || only.kind || (only.project && r.project !== only.project)) continue
+    const inSpan = rows.filter((x) => x.day >= fromDay && x.day <= toDay)
+    if (r.rows ? !inSpan.length : dayOf(r.end) < fromDay || dayOf(r.start) > toDay) continue
+    const sum = r.rows ? inSpan.reduce((a, x) => a + total(x), 0) : null
+    if (sum === null) cloud.unreported++
+    else cloud.tokens += sum
+    cloud.runs.push({ provider: r.provider, session: r.session, project: r.project, issue: r.issue, pr: r.pr, start: r.start, end: r.end, total: sum, calls: r.rows ? inSpan.reduce((a, x) => a + x.calls, 0) : null })
+  }
+  cloud.runs.sort((a, b) => b.start - a.start)
+  cloud.runs.splice(50)
+
   const fromMs = now - days * 86_400_000
   const flows: Flow[] = []
   for (const [project, runs] of Object.entries(input.runs)) {
@@ -789,7 +828,8 @@ export function build(input: BuildInput): Summary {
     markers: input.markers,
     scan: input.scan,
     scanning: input.scanning,
-    cursorTokens
+    cursorTokens,
+    cloud
   }
 }
 
