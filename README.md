@@ -67,6 +67,10 @@ too rough), and the status bar shows where the week is heading.
 
 <img src="docs/images/usage.jpg" alt="Usage view" width="100%">
 
+**Cloud runs** lists cloud coding agents' runs from each project's `.git/factory/cloud/usage.jsonl`
+([format](spec/bot-cloud-usage/README.md)). They count towards a PR's cost, but not towards the totals, `summary.json`
+or the weekly budget. A run whose provider reports no tokens shows "tokens not reported".
+
 ## Optimize
 
 Saving ideas ranked by the tokens they would save, worked out from the numbers above: runs that
